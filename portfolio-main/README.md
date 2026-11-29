@@ -2,7 +2,7 @@
 Frontend: separate Home/About, Skills, Projects, Ask AI, and Contact pages. The original looping video plays only on Home/About. Each other page uses its matching image in `public/assets/`. The interface uses lightweight CSS animations and honors reduced-motion preferences.
 Backend: Node.js + Express (/api/portfolio, /api/chat, /api/contact, /api/health). Local messages are saved in `data/messages.json`; on Vercel they are stored in Supabase. The contact form stores submissions; it does not email them.
 
-The chatbot uses rule-based replies locally when no API key is configured. To enable Grok responses, set `XAI_API_KEY` on the server. The backend uses xAI's Responses API with `grok-4.7`. The key stays server-side and is never included in frontend code.
+The chatbot uses rule-based replies locally when no API key is configured. To enable Groq responses, set `GROQ_API_KEY` on the server. The backend uses Groq's OpenAI-compatible Chat Completions API with `openai/gpt-oss-20b`. The key stays server-side and is never included in frontend code.
 
 ## Run
 1. Install Node.js LTS from nodejs.org
@@ -10,7 +10,7 @@ The chatbot uses rule-based replies locally when no API key is configured. To en
 3. `npm install`
 4. `npm start`  -> open http://localhost:3000
 
-For Grok chatbot answers during local development, set `XAI_API_KEY` in the same terminal before starting the server (PowerShell: `$env:XAI_API_KEY="your-key"; npm start`). Without it, the built-in rule-based answers continue to work.
+For Groq chatbot answers during local development, set `GROQ_API_KEY` in the same terminal before starting the server (PowerShell: `$env:GROQ_API_KEY="your-key"; npm start`). Without it, the built-in rule-based answers continue to work.
 
 Edit your details in public/portfolio.json (add the MK-Agro live link there).
 Replace the home background by swapping `public/assets/bg.mp4`. The existing facility images are used for their matching pages; replace them with optimized images using these filenames:
@@ -46,7 +46,7 @@ The page links share the same navigation and animate into view; navigation trans
 
 3. Import the GitHub repository into Vercel.
 4. In the Vercel project's Settings > Environment Variables, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` using the values from the Supabase project's API settings (the legacy `service_role` key or a newer `sb_secret_...` key both work). Keep the key server-side; never add it to frontend code or commit it to Git.
-5. To enable the Grok chatbot, set `XAI_API_KEY` to your xAI API key in Vercel Environment Variables. The backend uses the supported `grok-4.7` model; remove any obsolete `XAI_MODEL` variable to avoid confusion. Keep the key server-side; never add it to frontend code or commit it. The API sends the question and portfolio data to xAI; do not enter sensitive information into the public chatbot.
+5. To enable the Groq chatbot, set `GROQ_API_KEY` to your Groq API key in Vercel Environment Variables. The backend uses the `openai/gpt-oss-20b` model. Keep the key server-side; never add it to frontend code or commit it. The API sends the question and portfolio data to Groq; do not enter sensitive information into the public chatbot.
 6. Redeploy after setting the variables.
 7. Open `https://<your-site>/api/health`. It should return `{"supabase":"ok"}`. Other values: `not_configured` (missing Supabase env vars), `invalid_credentials` (wrong key or URL), `table_not_found` (run the SQL above), `unreachable` (bad URL or network). If Supabase is not configured or the table is missing, the contact form cannot save submissions. After sending a test, confirm that a new row appears in Supabase; the form only reports success after the insert request succeeds.
 8. Send a test message through the contact form and check the `messages` table in Supabase. The form saves messages there; it does not send an email notification.
