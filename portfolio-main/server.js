@@ -59,7 +59,11 @@ function supabaseHeaders(key, extra = {}) {
 }
 async function saveToSupabase(entry) {
   const cfg = supabaseConfig();
-  if (!cfg) throw new Error('Supabase is not configured');
+  if (!cfg) {
+    const err = new Error('Supabase is not configured.');
+    err.code = 'SUPABASE_NOT_CONFIGURED';
+    throw err;
+  }
   const response = await fetch(`${cfg.url}/rest/v1/messages`, {
     method: 'POST',
     headers: supabaseHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
@@ -67,8 +71,25 @@ async function saveToSupabase(entry) {
     signal: AbortSignal.timeout(8000)
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`Supabase insert failed: HTTP ${response.status} ${detail.slice(0, 200)}`);
+    const responseText = await response.text();
+    let detail = {};
+    try {
+      const parsed = JSON.parse(responseText);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) detail = parsed;
+      else detail.message = responseText;
+    } catch { detail.message = responseText; }
+    const messageParts = [detail.message, detail.details, detail.hint]
+      .filter((part) => typeof part === 'string' && part.trim());
+    const message = messageParts.join(' | ') || 'No error message returned';
+    const code = typeof detail.code === 'string' ? detail.code : 'unknown';
+    const safeMessage = message
+      .replaceAll(cfg.key, '[redacted]')
+      .replaceAll(cfg.url, '[Supabase URL]')
+      .slice(0, 300);
+    const err = new Error(`Supabase insert failed (HTTP ${response.status}, ${code}): ${safeMessage}`);
+    err.status = response.status;
+    err.code = code;
+    throw err;
   }
 }
 function saveLocally(entry) {
@@ -227,24 +248,81 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
 app.post('/api/contact', contactLimiter, async (req, res, next) => {
   try {
     const { name, email, message } = req.body || {};
-    if (typeof name !== 'string' || !name.trim() ||
-        typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email.trim()) ||
-        typeof message !== 'string' || message.trim().length < 5)
-      return res.status(400).json({ error: 'Enter your name, a valid email and a message.' });
+    const fields = {};
+    if (typeof name !== 'string' || !name.trim())
+      fields.name = 'Enter your name.';
+    else if (name.trim().length > 80)
+      fields.name = 'Your name must be 80 characters or fewer.';
+    if (typeof email !== 'string' || !email.trim())
+      fields.email = 'Enter your email address.';
+    else if (email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      fields.email = 'Enter a valid email address.';
+    if (typeof message !== 'string' || !message.trim())
+      fields.message = 'Enter a message.';
+    else if (message.trim().length < 5)
+      fields.message = 'Your message must be at least 5 characters.';
+    else if (message.trim().length > 2000)
+      fields.message = 'Your message must be 2,000 characters or fewer.';
+    if (Object.keys(fields).length)
+      return res.status(400).json({ error: 'Please correct the highlighted fields.', fields });
+
     const entry = {
       name: name.trim().slice(0, 80),
-      email: email.trim().slice(0, 120),
+      email: email.trim().slice(0, 254),
       message: message.trim().slice(0, 2000)
     };
 
-    if (IS_VERCEL && !supabaseConfig())
-      return res.status(503).json({ error: `Contact storage is not configured. Please email ${DATA.email} instead.` });
+    if (IS_VERCEL && !supabaseConfig()) {
+      console.error('Saving contact message failed: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing.');
+      return res.status(503).json({
+        error: 'Message storage is not configured. The message was not saved; please email me directly.',
+        code: 'SUPABASE_NOT_CONFIGURED'
+      });
+    }
 
     try {
       if (IS_VERCEL) await saveToSupabase(entry); else saveLocally(entry);
     } catch (err) {
-      console.error('Saving contact message failed:', err.message);
-      return res.status(IS_VERCEL ? 502 : 500).json({ error: `Could not save your message. Please email ${DATA.email} instead.` });
+      const timedOut = err.name === 'AbortError' || err.name === 'TimeoutError';
+      console.error('Saving contact message failed:', {
+        code: err.code || 'CONTACT_SAVE_FAILED',
+        status: err.status || 'unknown',
+        message: err.message
+      });
+      if (timedOut)
+        return res.status(504).json({
+          error: 'Message storage timed out. The message may not have been saved; please wait a moment before retrying.',
+          code: 'SUPABASE_TIMEOUT'
+        });
+      if (err.status === 401 || err.status === 403)
+        return res.status(502).json({
+          error: 'Message storage rejected its server credentials or permissions. The message was not saved; please contact the site owner.',
+          code: 'SUPABASE_AUTH_ERROR'
+        });
+      if (err.status === 404)
+        return res.status(502).json({
+          error: 'The messages table was not found. The message was not saved; please contact the site owner.',
+          code: 'SUPABASE_TABLE_NOT_FOUND'
+        });
+      if (err.status === 400 || err.status === 409)
+        return res.status(502).json({
+          error: 'The database rejected the message. Check the messages table columns and types against the deployment setup.',
+          code: 'SUPABASE_SCHEMA_ERROR'
+        });
+      if (err.status === 429)
+        return res.status(503).json({
+          error: 'Message storage is rate-limited right now. Please try again shortly.',
+          code: 'SUPABASE_RATE_LIMITED'
+        });
+      if (IS_VERCEL && !err.status)
+        return res.status(502).json({
+          error: 'The site could not reach message storage. Check the Supabase URL and the Vercel function logs.',
+          code: 'SUPABASE_UNREACHABLE'
+        });
+      return res.status(IS_VERCEL ? 502 : 500).json({
+        error: 'The message could not be saved. Check the server logs for the storage error, or email me directly.',
+        code: err.code || 'CONTACT_SAVE_FAILED'
+      });
     }
     res.json({ ok: true });
   } catch (err) { next(err); }

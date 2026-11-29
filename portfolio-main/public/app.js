@@ -140,17 +140,98 @@ document.querySelectorAll('.chips button').forEach((b) => b.addEventListener('cl
 
 // Contact form (talks to /api/contact)
 const contactForm = $('#contact-form');
-if (contactForm) contactForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const s = $('#form-status'), f = e.target;
-  const fallback = 'Could not send. Please try again later, or email me directly.';
-  try {
-    const r = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(f))) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { s.textContent = j.error || fallback; return; }
-    s.textContent = 'Message sent. Thank you!'; f.reset();
-  } catch { s.textContent = fallback; }
-});
+if (contactForm) {
+  const status = $('#form-status');
+  const submitButton = contactForm.querySelector('button[type="submit"]');
+  const fieldErrors = [...contactForm.querySelectorAll('[data-error-for]')];
+  const clearFieldErrors = () => {
+    fieldErrors.forEach((element) => { element.textContent = ''; });
+    contactForm.querySelectorAll('[aria-invalid="true"]').forEach((field) => field.removeAttribute('aria-invalid'));
+  };
+
+  contactForm.addEventListener('invalid', (event) => {
+    const field = event.target;
+    const fieldName = field.name;
+    const errorElement = fieldErrors.find((element) => element.dataset.errorFor === fieldName);
+    if (errorElement) {
+      errorElement.textContent = field.validity.valueMissing
+        ? `Please enter your ${fieldName === 'name' ? 'name' : fieldName === 'email' ? 'email address' : 'message'}.`
+        : fieldName === 'email'
+          ? 'Please enter a valid email address.'
+          : `Please check your ${fieldName}.`;
+      field.setAttribute('aria-invalid', 'true');
+    }
+    status.textContent = 'Please correct the highlighted fields.';
+    status.dataset.state = 'error';
+  }, true);
+
+  contactForm.addEventListener('input', (event) => {
+    const field = event.target;
+    const errorElement = fieldErrors.find((element) => element.dataset.errorFor === field.name);
+    if (errorElement) {
+      errorElement.textContent = '';
+      field.removeAttribute('aria-invalid');
+    }
+    status.textContent = '';
+    delete status.dataset.state;
+  });
+
+  contactForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearFieldErrors();
+    status.textContent = 'Sending your message…';
+    status.dataset.state = 'sending';
+    submitButton.disabled = true;
+    submitButton.textContent = 'Sending…';
+
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(contactForm)))
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        status.textContent = `The server returned an unexpected response (HTTP ${response.status}). Check the Vercel deployment and function logs.`;
+        status.dataset.state = 'error';
+        return;
+      }
+
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.fields && typeof result.fields === 'object') {
+          Object.entries(result.fields).forEach(([name, message]) => {
+            const field = contactForm.elements.namedItem(name);
+            const errorElement = fieldErrors.find((element) => element.dataset.errorFor === name);
+            if (field && errorElement && typeof message === 'string') {
+              field.setAttribute('aria-invalid', 'true');
+              errorElement.textContent = message;
+            }
+          });
+        }
+        status.textContent = result.error || `Message could not be sent (HTTP ${response.status}).`;
+        status.dataset.state = 'error';
+        return;
+      }
+
+      if (result.ok !== true) {
+        status.textContent = 'The server did not confirm that your message was saved. Please check before retrying.';
+        status.dataset.state = 'error';
+        return;
+      }
+      status.textContent = 'Message sent and saved. Thank you!';
+      status.dataset.state = 'success';
+      contactForm.reset();
+    } catch (error) {
+      console.error('Contact form request failed:', error);
+      status.textContent = 'Could not connect to the contact service. Check your connection and the Vercel function logs, then try again.';
+      status.dataset.state = 'error';
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Send message';
+    }
+  });
+}
 
 // Scroll animations: reveal elements as they enter the view, staggered inside each group
 function initReveal() {

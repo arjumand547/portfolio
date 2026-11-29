@@ -21,11 +21,11 @@
     <h1 class="page-title reveal">Let's <span>connect</span></h1>
     <div class="contact">
       <form id="contact-form" class="glass spot reveal">
-        <label>Your name<input name="name" autocomplete="name" required></label>
-        <label>Email<input name="email" type="email" autocomplete="email" required></label>
-        <label>Message<textarea name="message" rows="4" required></textarea></label>
+        <label>Your name<input name="name" autocomplete="name" maxlength="80" required><span class="field-error" data-error-for="name"></span></label>
+        <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required><span class="field-error" data-error-for="email"></span></label>
+        <label>Message<textarea name="message" rows="4" minlength="5" maxlength="2000" required></textarea><span class="field-error" data-error-for="message"></span></label>
         <button class="btn primary" type="submit">Send message</button>
-        <p id="form-status" role="status"></p>
+        <p id="form-status" role="status" aria-live="polite"></p>
       </form>
       <div class="links" id="links"></div>
     </div>

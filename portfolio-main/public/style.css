@@ -172,12 +172,7 @@ main { position: relative; z-index: 1; animation: page-enter .55s cubic-bezier(.
 .hero-text {
   width: min(100%, 760px);
   padding: clamp(1.5rem, 4vw, 3rem);
-  border: 1px solid rgba(226, 240, 255, .19);
-  border-radius: var(--radius);
-  background: rgba(11, 18, 32, .73);
-  backdrop-filter: blur(20px) saturate(125%);
-  -webkit-backdrop-filter: blur(20px) saturate(125%);
-  box-shadow: 0 24px 70px rgba(2, 8, 20, .34), inset 0 1px 0 rgba(255, 255, 255, .1);
+  text-shadow: 0 2px 18px rgba(2, 8, 20, .9), 0 1px 4px rgba(2, 8, 20, .95);
 }
 .hero-text > * { animation: text-rise .72s cubic-bezier(.2, .7, .2, 1) both; }
 .hero-text > :nth-child(2) { animation-delay: .1s; }
@@ -217,6 +212,13 @@ main { position: relative; z-index: 1; animation: page-enter .55s cubic-bezier(.
   color: transparent;
   background-size: 200% auto;
   animation: gradient-shift 8s ease-in-out infinite alternate;
+}
+.hero .gradient-text {
+  background: none;
+  color: #bae6fd;
+  -webkit-text-fill-color: #bae6fd;
+  animation: none;
+  filter: drop-shadow(0 2px 12px rgba(2, 8, 20, .75));
 }
 .lead {
   max-width: 56ch;
@@ -438,6 +440,10 @@ input:focus, textarea:focus { border-color: rgba(56, 189, 248, .72); outline: 2p
 label { display: grid; gap: .35rem; color: var(--secondary); font-size: .88rem; }
 textarea { resize: vertical; }
 #form-status { min-height: 1.5em; color: #bae6fd; font-size: .88rem; }
+#form-status[data-state="error"], .field-error { color: #fecaca; }
+#form-status[data-state="success"] { color: #a7f3d0; }
+.field-error { min-height: 1.15em; font-size: .78rem; }
+[aria-invalid="true"] { border-color: #f87171; }
 .links { display: grid; align-content: start; gap: .75rem; }
 .links a { display: block; padding: 1rem 1.1rem; }
 .links a:hover { transform: translateY(-3px); }
