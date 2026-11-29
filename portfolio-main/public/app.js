@@ -11,6 +11,26 @@ function safeUrl(u) {
   } catch { return ''; }
 }
 
+function safeProjectImage(image) {
+  if (typeof image !== 'string' || !image.trim()) return '';
+  const value = image.trim();
+  if (/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(value)) return value;
+  return safeUrl(value);
+}
+
+async function getPortfolio() {
+  try {
+    const response = await fetch('/api/portfolio');
+    if (!response.ok) throw new Error(`Portfolio API returned HTTP ${response.status}`);
+    return await response.json();
+  } catch (apiError) {
+    console.warn('Portfolio API unavailable; using the static portfolio data.', apiError);
+    const response = await fetch('portfolio.json');
+    if (!response.ok) throw new Error(`Could not load portfolio data: HTTP ${response.status}`);
+    return response.json();
+  }
+}
+
 // Cursor spotlight for every glass panel
 document.addEventListener('pointermove', (e) => {
   document.querySelectorAll('.spot').forEach((el) => {
@@ -21,15 +41,27 @@ document.addEventListener('pointermove', (e) => {
 });
 
 async function load() {
-  let d;
-  try { d = await (await fetch('/api/portfolio')).json(); }
-  catch { d = await (await fetch('portfolio.json')).json(); } // works even without the backend
-  $('#skills').innerHTML = Object.entries(d.skills).map(([g, s]) =>
-    `<div class="glass spot reveal skill"><h3>${esc(g)}</h3><div class="pills">${s.map((x, j) => `<span style="--j:${j}">${esc(x)}</span>`).join('')}</div></div>`).join('');
-  $('#projects-grid').innerHTML = d.projects.map((p) => {
+  const skills = $('#skills');
+  const projectsGrid = $('#projects-grid');
+  const contactLinks = $('#links');
+  const homeInterests = $('#home-interests');
+  const homeSocial = $('#home-social');
+  const learningContent = $('#learning-content');
+  if (!skills && !projectsGrid && !contactLinks && !homeInterests && !homeSocial) return;
+
+  const d = await getPortfolio();
+  if (skills) {
+    const groups = Object.entries(d.skills);
+    skills.innerHTML = groups.map(([group, values]) =>
+      `<article class="glass spot reveal skill"><h3>${esc(group)}</h3><div class="pills">${values.map((value, j) => `<span style="--j:${j}">${esc(value)}</span>`).join('')}</div></article>`).join('');
+  }
+  if (learningContent) learningContent.innerHTML = (d.currentlyLearning || []).map((item) => `<p>${esc(item)}</p>`).join('');
+  if (projectsGrid) projectsGrid.innerHTML = d.projects.map((p) => {
     const live = safeUrl(p.live), repo = safeUrl(p.repo);
+    const image = safeProjectImage(p.image);
     return `
     <article class="card glass spot reveal">
+      ${image ? `<img class="project-image" src="${esc(image)}" alt="${esc(p.title)} project screenshot" loading="lazy" decoding="async">` : ''}
       <span class="tag">${esc(p.tag)}</span><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p>
       <div class="pills">${p.stack.map((x, j) => `<span style="--j:${j}">${esc(x)}</span>`).join('')}</div>
       <div class="row">
@@ -43,25 +75,58 @@ async function load() {
   const mail = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(d.email || '') ? d.email : '';
   const wa = String(d.whatsapp || '').replace(/\D/g, '');
   const gh = /^[A-Za-z0-9-]{1,39}$/.test(d.github || '') ? d.github : '';
-  $('#links').innerHTML = [
-    mail && ['Email', mail, 'mailto:' + mail],
-    wa && ['WhatsApp', '+' + wa, 'https://wa.me/' + wa],
-    gh && ['GitHub', '@' + gh, 'https://github.com/' + gh],
-  ].filter(Boolean).map(([a, b, h]) => `<a class="glass spot reveal" href="${esc(h)}" target="_blank" rel="noopener noreferrer"><small>${a}</small>${esc(b)}</a>`).join('');
+  const linkedin = safeUrl(d.linkedin);
+  if (homeInterests) homeInterests.innerHTML = (d.professionalInterests || []).map((interest) => `<span>${esc(interest)}</span>`).join('');
+  if (homeSocial) homeSocial.innerHTML = [
+    gh && `<a class="btn glass" href="https://github.com/${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>`,
+    linkedin && `<a class="btn glass" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>`,
+    mail && `<a class="btn glass" href="mailto:${esc(mail)}">Email <span aria-hidden="true">↗</span></a>`
+  ].filter(Boolean).join('');
+  if (contactLinks) contactLinks.innerHTML = [
+    mail && ['Email', mail, 'mailto:' + mail, false],
+    wa && ['WhatsApp', '+' + wa, 'https://wa.me/' + wa, true],
+    gh && ['GitHub', '@' + gh, 'https://github.com/' + gh, true],
+    linkedin && ['LinkedIn', 'View profile', linkedin, true],
+  ].filter(Boolean).map(([label, value, href, external]) => `<a class="glass spot reveal" href="${esc(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}><small>${label}</small>${esc(value)}</a>`).join('');
 }
-load().then(initReveal);
+load().catch((err) => {
+  console.error('Loading portfolio content failed:', err);
+}).finally(initReveal);
+
+function initTypewriter() {
+  const target = $('#typed-intro');
+  if (!target) return;
+  const text = target.dataset.text || target.textContent.trim();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.visibilityState === 'hidden') {
+    target.textContent = text;
+    target.classList.remove('typed-caret');
+    return;
+  }
+  target.textContent = '';
+  const startedAt = performance.now();
+  const typeFrame = (now) => {
+    const index = Math.min(text.length, Math.floor((now - startedAt) / 24));
+    target.textContent = text.slice(0, index);
+    if (index < text.length) requestAnimationFrame(typeFrame);
+  };
+  requestAnimationFrame(typeFrame);
+}
+initTypewriter();
 
 // Ask-my-portfolio chat (talks to /api/chat)
 const log = $('#log');
 function add(text, who) {
+  if (!log) return;
   const m = document.createElement('div');
   m.className = 'msg ' + who; m.textContent = text; log.append(m); log.scrollTop = log.scrollHeight;
 }
 async function ask(q) {
-  if (!q.trim()) return;
-  add(q, 'me');
+  const question = q.trim();
+  if (!question) return;
+  add(question, 'me');
   const t = document.createElement('div');
-  t.className = 'msg bot typing'; t.innerHTML = '<i></i><i></i><i></i>'; log.append(t); log.scrollTop = log.scrollHeight;
+  t.className = 'msg bot typing'; t.setAttribute('role', 'status'); t.setAttribute('aria-label', 'Assistant is thinking');
+  t.innerHTML = '<i></i><i></i><i></i>'; log.append(t); log.scrollTop = log.scrollHeight;
   try {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q }) });
     const j = await r.json().catch(() => ({}));
@@ -69,11 +134,13 @@ async function ask(q) {
     t.remove(); add(r.ok && j.reply ? j.reply : (j.error || 'Something went wrong. Please try again.'), 'bot');
   } catch { t.remove(); add('The assistant needs the backend. Run npm start and open localhost:3000.', 'bot'); }
 }
-$('#chat-form').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#chat-input'); ask(i.value); i.value = ''; });
+const chatForm = $('#chat-form');
+if (chatForm) chatForm.addEventListener('submit', (e) => { e.preventDefault(); const i = $('#chat-input'); ask(i.value); i.value = ''; });
 document.querySelectorAll('.chips button').forEach((b) => b.addEventListener('click', () => ask(b.textContent)));
 
 // Contact form (talks to /api/contact)
-$('#contact-form').addEventListener('submit', async (e) => {
+const contactForm = $('#contact-form');
+if (contactForm) contactForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const s = $('#form-status'), f = e.target;
   const fallback = 'Could not send. Please try again later, or email me directly.';
@@ -87,6 +154,10 @@ $('#contact-form').addEventListener('submit', async (e) => {
 
 // Scroll animations: reveal elements as they enter the view, staggered inside each group
 function initReveal() {
+  if (!('IntersectionObserver' in window)) {
+    document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+    return;
+  }
   const io = new IntersectionObserver((entries) => {
     entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
   }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
@@ -101,7 +172,21 @@ addEventListener('scroll', () => {
   bar.style.transform = `scaleX(${scrollY / (document.documentElement.scrollHeight - innerHeight || 1)})`;
 }, { passive: true });
 const links = [...document.querySelectorAll('.nav nav a')];
-const so = new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id));
-}), { rootMargin: '-45% 0px -50% 0px' });
-document.querySelectorAll('main section').forEach((s) => so.observe(s));
+links.forEach((link) => {
+  const active = link.dataset.nav === document.body.dataset.page;
+  link.classList.toggle('on', active);
+  if (active) link.setAttribute('aria-current', 'page');
+  else link.removeAttribute('aria-current');
+});
+
+document.querySelectorAll('a[data-page-link]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    const destination = new URL(link.href, location.href);
+    if (destination.origin !== location.origin ||
+        (destination.pathname === location.pathname &&
+         (!destination.hash || destination.hash === location.hash))) return;
+    event.preventDefault();
+    document.body.classList.add('page-leaving');
+    window.setTimeout(() => location.assign(destination.href), 220);
+  });
+});

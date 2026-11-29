@@ -6,11 +6,17 @@
   "github": "arjumand547",
   "skills": {
     "Programming": ["Python", "C++", "OOP", "Problem solving"],
-    "Data & Databases": ["Database design", "SQL queries", "MySQL", "Data cleaning", "Data analysis", "Data visualization"],
-    "AI & ML": ["Machine learning", "Linear regression", "Random forest", "Prompt engineering", "AI tools"],
-    "Learning now": ["Agentic AI", "Generative AI"],
-    "Web & Systems": ["Computer networks", "API calling", "JSON", "URLs"]
+    "Databases": ["Database design", "SQL queries", "MySQL"],
+    "Data & Analytics": ["Data cleaning", "Data analysis", "Data visualization"],
+    "AI & ML": ["Machine learning", "Linear regression", "Random forest", "Generative AI", "Prompt engineering", "AI tools"],
+    "Web & Systems": ["Computer networks", "API calling", "JSON", "URLs", "System design", "AI integration"]
   },
+  "professionalInterests": ["System design", "AI integration"],
+  "currentlyLearning": [
+    "The mathematics behind AI, including multivariable calculus, probability, and statistics.",
+    "An online Kaggle machine-learning course covering pipelines, data preprocessing, and related workflows.",
+    "Analyzing system designs of some applications to develop software more efficiently, with AI assistance."
+  ],
   "projects": [
     { "title": "InsightFlow", "tag": "Data analysis", "desc": "Upload a dataset and explore it with cleaning tools and interactive charts.", "stack": ["Python", "Streamlit", "Data viz"], "repo": "https://github.com/arjumand547/InsightFlow", "live": "https://arjumand547-insightflow.streamlit.app/" },
     { "title": "Employee Management System", "tag": "Database app", "desc": "Add, search, update and remove employee records backed by a relational database.", "stack": ["Python", "MySQL", "Streamlit"], "repo": "https://github.com/arjumand547/Employee_Management_System", "live": "https://employee-management-system-arjumand547.streamlit.app/" },
