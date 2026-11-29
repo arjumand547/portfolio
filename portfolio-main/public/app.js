@@ -132,7 +132,7 @@ async function ask(q) {
     const j = await r.json().catch(() => ({}));
     await new Promise((ok) => setTimeout(ok, 500));
     t.remove(); add(r.ok && j.reply ? j.reply : (j.error || 'Something went wrong. Please try again.'), 'bot');
-  } catch { t.remove(); add('The assistant needs the backend. Run npm start and open localhost:3000.', 'bot'); }
+  } catch { t.remove(); add('The assistant could not connect just now. Please try again shortly.', 'bot'); }
 }
 const chatForm = $('#chat-form');
 if (chatForm) chatForm.addEventListener('submit', (e) => { e.preventDefault(); const i = $('#chat-input'); ask(i.value); i.value = ''; });
