@@ -6,8 +6,9 @@ The portfolio brings together my skills, projects, professional interests, and c
 
 ## Live Portfolio
 
-- GitHub: [github.com/arjumand547](https://github.com/arjumand547)
+- Live Demo: [arjumand.vercel.app](https://arjumand.vercel.app)
 - Portfolio repository: [github.com/arjumand547/portfolio](https://github.com/arjumand547/portfolio)
+  
 
 ## Highlights
 
