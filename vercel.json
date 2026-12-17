@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
-  "rewrites": [{ "source": "/api/:path*", "destination": "/api" }],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api" },
+    { "source": "/artifact-lab", "destination": "/artifact-lab.html" }
+  ],
   "functions": {
     "api/index.js": { "includeFiles": "public/portfolio.json" }
   }

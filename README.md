@@ -13,7 +13,8 @@ The portfolio brings together my skills, projects, professional interests, and c
 ## Highlights
 
 - Responsive glass-style interface with light motion and reduced-motion support
-- Dedicated pages for About, Skills, Projects, Ask AI, and Contact
+- Dedicated pages for About, Skills, Projects, Artifact Lab, Ask AI, and Contact
+- Artifact Lab with six LLM-powered writing, learning, career, and code tools
 - Dynamic portfolio content loaded from structured JSON data
 - AI-assisted portfolio chatbot with a local fallback response mode
 - Contact form with server-side validation and persistent submission storage
@@ -66,6 +67,9 @@ portfolio-main/
 │   ├── index.html       # Home and About
 │   ├── skills.html      # Skills and learning
 │   ├── projects.html    # Project showcase
+│   ├── artifact-lab.html # Six interactive AI experiments
+│   ├── artifact-lab.css  # Lab doors and artifact interfaces
+│   ├── artifact-lab.js   # Client-side simulation algorithms
 │   ├── ask-ai.html      # Portfolio chatbot
 │   ├── contact.html     # Contact form
 │   ├── portfolio.json   # Portfolio content
@@ -85,6 +89,8 @@ npm start
 ```
 
 Open `http://localhost:3000` in a browser.
+
+Open `http://localhost:3000/artifact-lab` to enter the Artifact Lab. The Artifact Lab uses the same `GROQ_API_KEY` and `openai/gpt-oss-20b` configuration as Ask AI through `POST /api/artifact`; no additional key or dependency is required. On Vercel, configure the existing `GROQ_API_KEY` environment variable for deployed AI responses.
 
 Portfolio content can be updated in `public/portfolio.json`. Background and media assets can be replaced inside `public/assets/` while preserving the existing filenames or updating references in `public/style.css`.
 
