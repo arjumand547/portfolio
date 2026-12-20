@@ -1,10 +1,10 @@
-(() => {
+﻿(() => {
   const main = document.querySelector('.lab-main');
   const room = document.querySelector('#room');
   const doors = [...document.querySelectorAll('[data-open]')];
   const titles = { docusense:'DocuSense', promptforge:'PromptForge', studypilot:'StudyPilot', resumeiq:'ResumeIQ', codelens:'CodeLens', replycraft:'ReplyCraft' };
   const accents = { docusense:'green', promptforge:'red', studypilot:'gold', resumeiq:'blue', codelens:'purple', replycraft:'orange' };
-  let active = '', lastResult = null, studyData = null, requestVersion = 0;
+  let active = '', lastResult = null, studyData = null, requestVersion = 0, opening = false;
   const esc = (v='') => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const field = (label,name,value='',opts={}) => `<label class="lab-field">${label}${opts.select?`<select name="${name}">${opts.select.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:`<textarea name="${name}" ${opts.rows?`rows="${opts.rows}"`:''} placeholder="${esc(opts.placeholder||'')}">${esc(value)}</textarea>`}</label>`;
   const button = (label,action,cls='lab-button') => `<button type="${action==='submit'?'submit':'button'}" class="${cls}" data-action="${action}">${label}</button>`;
@@ -12,8 +12,10 @@
   const list = values => `<ul>${(Array.isArray(values)?values:[]).map(x=>`<li>${esc(typeof x==='string'?x:JSON.stringify(x))}</li>`).join('')||'<li>No items returned.</li>'}</ul>`;
 
   function openDoor(id,door){
+    if(opening)return;
+    opening=true;
     door.classList.add('opening');
-    setTimeout(()=>{active=id;main.classList.add('room-active',`theme-${accents[id]}`);room.hidden=false;renderRoom();room.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});},reduced()?0:680);
+    setTimeout(()=>{opening=false;active=id;main.classList.add('room-active',`theme-${accents[id]}`);room.hidden=false;renderRoom();room.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});room.querySelector('.room-back')?.focus({preventScroll:true});},reduced()?0:680);
   }
   function reduced(){return matchMedia('(prefers-reduced-motion: reduce)').matches;}
   doors.forEach(d=>d.addEventListener('click',()=>openDoor(d.dataset.open,d)));
@@ -29,12 +31,19 @@
     };
     const names={docusense:'DOCUMENT INTELLIGENCE',promptforge:'PROMPT ENGINEERING WORKSHOP',studypilot:'INTERACTIVE LEARNING STUDIO',resumeiq:'CAREER ANALYSIS ROOM',codelens:'DEVELOPER’S AI LABORATORY',replycraft:'COMMUNICATION STUDIO'};
     room.className='room';room.dataset.artifact=active;
-    room.innerHTML=`<div class="room-head"><div><span class="room-kicker">${names[active]} · POWERED BY THE PORTFOLIO AI</span><h2>${titles[active]}</h2><p>${intros[active]}</p></div>${button('← Back to Artifact Lab','back','room-back')}</div><div class="tool-layout"><section class="lab-panel tool-input"><div class="tool-mark">${({docusense:'▤',promptforge:'✳',studypilot:'✎',resumeiq:'▧',codelens:'⌘',replycraft:'✉'})[active]}</div><h3>Start with your material</h3><form class="tool-form">${forms[active]}<div class="lab-controls">${button('Analyze with AI','submit','lab-button primary-tool')}<button type="button" class="lab-button" data-action="clear">Clear</button></div></form></section><section class="lab-panel tool-output"><div class="output-head"><span class="room-kicker">RESULT CONSOLE</span><span class="ai-state" id="aiState">READY</span></div><div id="toolResult" class="result-content"><div class="empty-result"><b>✦</b><h3>Your result will appear here</h3><p>Enter some material and run the tool. Your text is sent securely to the portfolio AI for this request.</p></div></div></section></div>`;
+    room.innerHTML=`<div class="room-head"><div><span class="room-kicker">${names[active]} · POWERED BY THE PORTFOLIO AI</span><h2>${titles[active]}</h2><p>${intros[active]}</p></div>${button('← Back to Artifact Lab','back','room-back')}</div><div class="tool-layout"><section class="lab-panel tool-input"><div class="tool-mark">${({docusense:'▤',promptforge:'✳',studypilot:'✎',resumeiq:'▧',codelens:'⌘',replycraft:'✉'})[active]}</div><h3>Start with your material</h3><form class="tool-form">${forms[active]}<div class="lab-controls"><button type="button" class="lab-button sample-button" data-action="sample">Load sample</button>${button('Analyze with AI','submit','lab-button primary-tool')}<button type="button" class="lab-button" data-action="clear">Clear</button></div></form></section><section class="lab-panel tool-output"><div class="output-head"><span class="room-kicker">RESULT CONSOLE</span><span class="ai-state" id="aiState">READY</span></div><div id="toolResult" class="result-content" aria-live="polite"><div class="empty-result"><b>✦</b><h3>Your result will appear here</h3><p>Enter some material and run the tool. Your text is sent securely to the portfolio AI for this request.</p></div></div></section></div>`;
   }
   room.addEventListener('click',async e=>{
     const b=e.target.closest('[data-action]');if(!b)return;
-    if(b.dataset.action==='back'){requestVersion++;main.classList.remove('room-active',...Object.values(accents).map(x=>`theme-${x}`));room.hidden=true;doors.forEach(d=>d.classList.remove('opening'));document.querySelector('#doorway').scrollIntoView({behavior:reduced()?'auto':'smooth'});return;}
+    if(b.dataset.action==='back'){requestVersion++;opening=false;main.classList.remove('room-active',...Object.values(accents).map(x=>`theme-${x}`));room.hidden=true;doors.forEach(d=>d.classList.remove('opening'));document.querySelector('#doorway').scrollIntoView({behavior:reduced()?'auto':'smooth'});doors.find(d=>d.dataset.open===active)?.focus({preventScroll:true});return;}
     if(b.dataset.action==='clear'){requestVersion++;renderRoom();return;}
+    if(b.dataset.action==='sample'){const samples={docusense:{text:'Urban trees reduce heat exposure by providing shade and cooling the air through evapotranspiration. Tree cover is not distributed evenly across cities, so some neighborhoods face greater heat risk during summer.'},promptforge:{prompt:'Help me make a study plan for learning Python.',task:'Learning'},studypilot:{concept:'How gradient descent helps a model learn',level:'Beginner'},resumeiq:{resume:'Data analyst intern with experience using Python, pandas, SQL, and Excel. Cleaned a 20,000-row sales dataset, built weekly dashboards, and presented findings to a five-person team.',job:'Junior Data Analyst. Required: SQL, Python, spreadsheet skills, data cleaning, dashboard reporting, and clear communication.'},codelens:{code:`def average(values):
+    total = 0
+    for value in values:
+        total += value
+    return total / len(values)
+
+print(average([4, 8, 12]))`,language:'Python'},replycraft:{message:'Hi, I saw your message about the project deadline. I can send you the first draft by Thursday afternoon. Let me know if there is anything specific you want me to focus on.',type:'Professional email',tone:'Friendly'}};const form=room.querySelector('.tool-form');for(const [name,value] of Object.entries(samples[active]||{})){const input=form.elements.namedItem(name);if(input)input.value=value;}form.querySelector('textarea,select')?.focus();return;}
     if(b.dataset.action==='copy'){await copyText(b.dataset.copy||'');b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200);return;}
     if(b.dataset.action==='quiz'){await checkQuiz(+b.dataset.index,+b.dataset.choice,b);return;}
     if(b.dataset.action==='revise'){const instruction=room.querySelector('[name="revision"]')?.value.trim();if(!instruction)return showError('Add a revision instruction first.');const message=room.querySelector('[name="message"]')?.value.trim()||lastResult?.polished||'';await callAI({task:'replyCraft',input:{message,type:room.querySelector('[name="type"]')?.value||'General message',tone:room.querySelector('[name="tone"]')?.value||'Professional',revision:`Previous draft: ${lastResult?.polished||''}\nRevision requested: ${instruction}`}});}
@@ -72,3 +81,7 @@
   async function copyText(text){try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return;}}catch{}const input=document.createElement('textarea');input.value=text;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();document.execCommand('copy');input.remove();}
   async function checkQuiz(index,chosen,button){const q=studyData?.quiz?.[index];if(!q)return;const correct=chosen===Number(q.answerIndex);const p=room.querySelector(`#quizFeedback${index}`);if(!p)return;room.querySelectorAll(`[data-index="${index}"]`).forEach(b=>b.disabled=true);p.textContent='Checking your reasoning…';try{const fb=await fetch('/api/artifact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'studyFeedback',input:{concept:room.querySelector('[name="concept"]')?.value||'',question:q.question,correctAnswer:q.options?.[q.answerIndex]||'',userAnswer:q.options?.[chosen]||'No answer selected',explanation:q.explanation||''}})});const data=await fb.json().catch(()=>({}));p.textContent=fb.ok?`${correct?'Correct. ':'Not quite. '}${data.result?.feedback||q.explanation||''} ${data.result?.nextHint||''}`:(correct?'Correct. ':'Not quite. ')+(q.explanation||data.error||'Review the explanation above and try again.');}catch{p.textContent=`${correct?'Correct. ':'Not quite. '}${q.explanation||'Please review the explanation above.'}`;}}
 })();
+
+
+
+
